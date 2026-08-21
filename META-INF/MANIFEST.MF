@@ -1,0 +1,24 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: Vacation Manager
+Bundle-SymbolicName: beluga.vacationmgr;singleton:=true
+Bundle-Version: 0.0.1.qualifier
+Service-Component: OSGI-INF/*.xml
+Automatic-Module-Name: beluga.vacationmgr
+Bundle-ActivationPolicy: lazy
+Bundle-RequiredExecutionEnvironment: JavaSE-17
+Require-Bundle: org.adempiere.base;bundle-version="9.0.0",
+ org.adempiere.plugin.utils;bundle-version="9.0.0",
+ org.adempiere.ui.zk;bundle-version="9.0.0",
+ zk;bundle-version="10.3.0",
+ zul;bundle-version="10.3.0",
+ zweb;bundle-version="10.3.0",
+ org.idempiere.zk.extra
+Bundle-Activator: org.adempiere.plugin.utils.AdempiereActivator
+Export-Package: de.schoenbeck.vacationmgr.event,
+ de.schoenbeck.vacationmgr.model,
+ de.schoenbeck.vacationmgr.process,
+ de.schoenbeck.vacationmgr.webui
+Import-Package: org.osgi.service.component.annotations;version="[1.5.0,2.0.0)",
+ org.osgi.service.event;version="1.4.1"
+Eclipse-Registerbuddy: org.adempiere.base

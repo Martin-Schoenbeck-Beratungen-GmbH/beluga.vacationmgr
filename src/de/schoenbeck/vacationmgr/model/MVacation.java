@@ -15,7 +15,7 @@ import org.compiere.util.Msg;
 public class MVacation extends X_SBVM_Vacation {
 
 	private static final long serialVersionUID = -5854784461353027415L;
-
+	
 	public MVacation(Properties ctx, int SBVM_Vacation_ID, String trxName) {
 		super(ctx, SBVM_Vacation_ID, trxName);
 	}

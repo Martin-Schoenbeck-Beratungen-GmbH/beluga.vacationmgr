@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" immediate="true" name="de.schoenbeck.vacationmgr.event.NewYearEventHandler">
+   <service>
+      <provide interface="org.osgi.service.event.EventHandler"/>
+   </service>
+   <reference bind="bindEventManager" cardinality="1..1" interface="org.adempiere.base.event.IEventManager" name="EventManager" unbind="unbindEventManager"/>
+   <implementation class="de.schoenbeck.vacationmgr.event.NewYearEventHandler"/>
+</scr:component>

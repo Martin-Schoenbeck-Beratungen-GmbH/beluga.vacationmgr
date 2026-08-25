@@ -10,6 +10,7 @@ import org.compiere.model.MUser;
 import org.compiere.util.Env;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.event.Event;
 
 import de.schoenbeck.vacationmgr.model.MVacationConfig;
@@ -58,7 +59,7 @@ public class UserUpdated extends AbstractEventHandler {
 		registerTableEvent(IEventTopics.PO_BEFORE_CHANGE, MUser.Table_Name);
 	}
 	
-    @Reference
+    @Reference(cardinality = ReferenceCardinality.MANDATORY)
     public void bindEventManager(IEventManager eventManager) {
         super.bindEventManager(eventManager);
     }

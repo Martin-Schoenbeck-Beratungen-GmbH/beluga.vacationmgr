@@ -15,8 +15,10 @@ import org.adempiere.webui.panel.CustomForm;
 import org.adempiere.webui.panel.IFormController;
 import org.adempiere.webui.session.SessionManager;
 import org.adempiere.webui.util.ZKUpdateUtil;
+import org.adempiere.webui.window.Dialog;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
+import org.compiere.util.Msg;
 import org.idempiere.ui.zk.annotation.Form;
 import org.zkoss.calendar.Calendars;
 import org.zkoss.calendar.event.CalendarsEvent;
@@ -29,7 +31,7 @@ import org.zkoss.zul.Vlayout;
 
 import de.schoenbeck.vacationmgr.model.MVacation;
 
-@Form(name = VacationCalendarFormController.FORM_KEY)
+@Form
 public class VacationCalendarFormController implements IFormController, EventListener<Event> {
 
 	public static final String FORM_KEY = "de.schoenbeck.vacationmgr.VacationCalendarForm";
@@ -52,7 +54,6 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		// Handle events here
 		String type = event.getName();
 		
-		//TODO: open pop-up "vacation creation / edit" window, see: org.adempiere.webui.dashboard.RequestWindow
 		// Create Event
 		if (type.equals(CalendarsEvent.ON_EVENT_CREATE) && !Env.isReadOnlySession()) {
 			if (event instanceof CalendarsEvent) {
@@ -66,6 +67,14 @@ public class VacationCalendarFormController implements IFormController, EventLis
 				CalendarsEvent calendarsEvent = new CalendarsEvent(CalendarsEvent.ON_EVENT_CREATE, event.getTarget(), null, date, date, 0, 0, 0, 0);
 				VacationPopup requestWin = new VacationPopup(calendarsEvent, this.form);
 				SessionManager.getAppDesktop().showWindow(requestWin);
+			}
+		}
+		
+		// Move Event
+		else if (type.equals(CalendarsEvent.ON_EVENT_UPDATE)) {
+			if (event instanceof CalendarsEvent) {
+				moveVacation((CalendarsEvent) event);
+				updateModel();
 			}
 		}
 		
@@ -118,6 +127,29 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		updateModel();
 	}
 	
+	/**
+	 * Moves a given Event to a new time frame.
+	 * @param event - Holds both the vacationID as well as the new time frame.
+	 */
+	private void moveVacation(CalendarsEvent target) {
+		if ( !(target.getCalendarEvent() instanceof VacationCalendarEvent) )
+			return;
+		VacationCalendarEvent event = (VacationCalendarEvent) target.getCalendarEvent();
+		
+		if (event.vacationID <= 0)
+			return;
+		MVacation vac = new MVacation(ctx, event.vacationID, trxname);
+		
+		if (vac.isApproved()) {
+			Dialog.warn(0, Msg.getMsg(ctx, "SBVM_ApprovedCannotMove"));
+			return;
+		}
+		
+		vac.setStartDate(target.getBeginDate());
+		vac.setEndDate(target.getEndDate());
+		vac.saveEx();
+	}
+
 	private void updateModel() {
 		// Prepare new model
 		SimpleCalendarModel scm = (SimpleCalendarModel) form.calendar.getModel();

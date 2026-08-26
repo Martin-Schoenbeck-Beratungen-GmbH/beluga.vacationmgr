@@ -103,13 +103,13 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		if (!MRole.getDefault().canUpdate(
 				Env.getAD_Client_ID(ctx), Env.getAD_Org_ID(ctx), 
 				MVacation.Table_ID, 0, false))
-			return false;
+			return true;
 		
 		// The vacation is already approved
 		if (event.vacationID > 0 && new MVacation(ctx, event.vacationID, null).isApproved())
-			return false;
+			return true;
 		
-		return true;
+		return false;
 	}
 	
 	private Grid makeGrid(Properties ctx, VacationCalendarEvent event) {
@@ -151,8 +151,7 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		row.appendChild( lbl.rightAlign() );
 		field_startDate = new Datebox();
 		row.appendChild(field_startDate);
-		//FIXME:
-//		field_startDate.setValue(event.getBeginDate());
+		field_startDate.setValue(event.getBeginDate());
 		
 		// End Date
 		row = new Row();
@@ -161,8 +160,7 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		row.appendChild( lbl.rightAlign() );
 		field_endDate = new Datebox();
 		row.appendChild(field_endDate);
-		//FIXME:
-//		field_endDate.setValue(event.getEndDate());
+		field_endDate.setValue(event.getEndDate());
 		
 		// Partial Vacation Day
 		row = new Row();
@@ -219,12 +217,8 @@ public class VacationPopup extends Window implements EventListener<Event> {
 			throw new AdempiereException(); //FIXME: misses "mandatory" message
 		vac.setAD_User_ID(userid);
 		
-		var time = Calendar.getInstance();
-		time.setTime(field_startDate.getValue());
-		vac.setStartDate(new Timestamp(time.getTimeInMillis()));
-		
-		time.setTime(field_endDate.getValue());
-		vac.setEndDate(new Timestamp(time.getTimeInMillis()));
+		vac.setStartDate(field_startDate.getValue());
+		vac.setEndDate(field_endDate.getValue());
 		
 		vac.set_Partial(field_isPartialVacationDay.getValue() != null ? field_isPartialVacationDay.getValue() : false);
 		

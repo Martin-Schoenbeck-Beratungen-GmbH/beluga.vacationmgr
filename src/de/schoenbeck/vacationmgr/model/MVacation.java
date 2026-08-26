@@ -2,8 +2,11 @@ package de.schoenbeck.vacationmgr.model;
 
 import java.math.BigDecimal;
 import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.Properties;
 import java.util.Set;
 
@@ -126,5 +129,24 @@ public class MVacation extends X_SBVM_Vacation {
 	    }
 		
 		return new BigDecimal(duration);
+	}
+	
+	/**
+	 * API for work with java.util.Date, because that's what ZK generally uses.
+	 * @param beginDate
+	 */
+	public void setStartDate(Date beginDate) {
+		var time = Calendar.getInstance();
+		time.setTime(beginDate);
+		setStartDate(new Timestamp(time.getTimeInMillis()));
+	}
+	/**
+	 * API for work with java.util.Date, because that's what ZK generally uses.
+	 * @param endDate
+	 */
+	public void setEndDate(Date endDate) {
+		var time = Calendar.getInstance();
+		time.setTime(endDate);
+		setEndDate(new Timestamp(time.getTimeInMillis()));
 	}
 }

@@ -3,9 +3,7 @@ package de.schoenbeck.vacationmgr.webui;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
-import java.util.Calendar;
-import java.util.GregorianCalendar;
+import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Properties;
@@ -52,7 +50,28 @@ public class VacationCalendarFormController implements IFormController, EventLis
 	@Override
 	public void onEvent(Event event) throws Exception {
 		// Handle events here
+		String type = event.getName();
+		
 		//TODO: open pop-up "vacation creation / edit" window, see: org.adempiere.webui.dashboard.RequestWindow
+		// Create Event
+		if (type.equals(CalendarsEvent.ON_EVENT_CREATE) && !Env.isReadOnlySession()) {
+			if (event instanceof CalendarsEvent) {
+				CalendarsEvent calendarsEvent = (CalendarsEvent) event;
+				VacationPopup requestWin = new VacationPopup(calendarsEvent, this.form);
+				SessionManager.getAppDesktop().showWindow(requestWin);
+			}
+		}
+		else if (type.equals(CalendarsEvent.ON_DAY_CLICK) && ! Env.isReadOnlySession()) {
+			if (event.getData() instanceof Date date) {
+				CalendarsEvent calendarsEvent = new CalendarsEvent(CalendarsEvent.ON_EVENT_CREATE, event.getTarget(), null, date, date, 0, 0, 0, 0);
+				VacationPopup requestWin = new VacationPopup(calendarsEvent, this.form);
+				SessionManager.getAppDesktop().showWindow(requestWin);
+			}
+		}
+		
+		// Open Event
+//		else if (type.equals(CalendarsEvent.ON_EVENT_EDIT))
+		
 		//TODO: add previous / next page buttons
 		//TODO: add refresh button
 	}
@@ -64,7 +83,6 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		Hlayout toolbar = new Hlayout();
 		
 		Calendars calendar = new Calendars();
-//		SimpleCalendarModel scm = new SimpleCalendarModel();
 	}
 
 	private void initForm(VacationCalendarForm form) {
@@ -94,6 +112,7 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		form.calendar.addEventListener(CalendarsEvent.ON_EVENT_CREATE, this);
 		form.calendar.addEventListener(CalendarsEvent.ON_EVENT_EDIT, this);
 		form.calendar.addEventListener(CalendarsEvent.ON_EVENT_UPDATE, this);
+		form.calendar.addEventListener(CalendarsEvent.ON_DAY_CLICK, this);
 		form.content.appendChild(form.calendar);
 		
 		updateModel();
@@ -109,19 +128,19 @@ public class VacationCalendarFormController implements IFormController, EventLis
 			scm.clear();
 		}
 		
-		// Calculate start and end date
-		GregorianCalendar cal = new GregorianCalendar();
-		cal.setTime(form.calendar.getCurrentDate());
-		cal.set(Calendar.HOUR, 0);
-		cal.set(Calendar.MINUTE, 0);
-		cal.set(Calendar.SECOND, 0);
-		cal.set(Calendar.MILLISECOND, 0);
-		cal.set(Calendar.DAY_OF_MONTH, 1);
-		cal.add(Calendar.DAY_OF_MONTH, -7);
-		Timestamp startDate = new Timestamp(cal.getTimeInMillis());
-		cal.add(Calendar.MONTH, 1);
-		cal.add(Calendar.DAY_OF_MONTH, 14);
-		Timestamp endDate = new Timestamp (cal.getTimeInMillis());
+		// FIXME: Calculate start and end date, to limit the amount of events to load
+//		GregorianCalendar cal = new GregorianCalendar();
+//		cal.setTime(form.calendar.getCurrentDate());
+//		cal.set(Calendar.HOUR, 0);
+//		cal.set(Calendar.MINUTE, 0);
+//		cal.set(Calendar.SECOND, 0);
+//		cal.set(Calendar.MILLISECOND, 0);
+//		cal.set(Calendar.DAY_OF_MONTH, 1);
+//		cal.add(Calendar.DAY_OF_MONTH, -7);
+//		Timestamp startDate = new Timestamp(cal.getTimeInMillis());
+//		cal.add(Calendar.MONTH, 1);
+//		cal.add(Calendar.DAY_OF_MONTH, 14);
+//		Timestamp endDate = new Timestamp (cal.getTimeInMillis());
 		
 		// Add all entries to calendar model
 		for (var e : getVacation())

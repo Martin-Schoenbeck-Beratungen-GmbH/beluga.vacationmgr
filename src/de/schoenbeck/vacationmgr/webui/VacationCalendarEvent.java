@@ -17,5 +17,8 @@ public class VacationCalendarEvent extends SimpleCalendarEvent {
 		setEndDate(vac.getEndDate());
 		
 		setContent(vac.getUser().getValue());
+		
+		if (vac.isApproved())
+			setContentColor("#1FD12E");
 	}
 }

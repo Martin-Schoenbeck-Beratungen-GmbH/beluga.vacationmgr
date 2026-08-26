@@ -7,13 +7,13 @@ Service-Component: OSGI-INF/*.xml
 Automatic-Module-Name: beluga.vacationmgr
 Bundle-ActivationPolicy: lazy
 Bundle-RequiredExecutionEnvironment: JavaSE-17
-Require-Bundle: org.adempiere.base;bundle-version="9.0.0",
- org.adempiere.plugin.utils;bundle-version="9.0.0",
- org.adempiere.ui.zk;bundle-version="9.0.0",
+Require-Bundle: org.adempiere.base;bundle-version="13.0.0",
+ org.adempiere.ui.zk;bundle-version="13.0.0",
+ org.adempiere.plugin.utils;bundle-version="13.0.0",
+ org.idempiere.zk.extra,
  zk;bundle-version="10.3.0",
  zul;bundle-version="10.3.0",
- zweb;bundle-version="10.3.0",
- org.idempiere.zk.extra
+ zcommon;bundle-version="10.3.0"
 Bundle-Activator: org.adempiere.plugin.utils.AdempiereActivator
 Export-Package: de.schoenbeck.vacationmgr.event,
  de.schoenbeck.vacationmgr.model,

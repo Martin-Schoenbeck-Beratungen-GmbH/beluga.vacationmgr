@@ -7,7 +7,7 @@ Create a **Vacation Configuration**.
 Create a **Working Week**.
 - Mark the days where the user is working. Any others will not be regarded when calculating vacation time.
 
-In Business Partner > User (Contact), add your configs to your users.  
+In User/Contact, add your configs to your users.  
 This will fill the *Remaining Vacation Days* field.
 Replacing the config will update the field by the difference.
 ### Usage

@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: Vacation Manager
 Bundle-SymbolicName: beluga.vacationmgr;singleton:=true
-Bundle-Version: 0.0.1.qualifier
+Bundle-Version: 0.0.2.qualifier
 Service-Component: OSGI-INF/*.xml
 Automatic-Module-Name: beluga.vacationmgr
 Bundle-ActivationPolicy: lazy

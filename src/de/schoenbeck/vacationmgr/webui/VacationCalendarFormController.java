@@ -3,6 +3,8 @@ package de.schoenbeck.vacationmgr.webui;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
@@ -11,13 +13,19 @@ import java.util.TimeZone;
 
 import org.adempiere.exceptions.AdempiereException;
 import org.adempiere.webui.component.Button;
+import org.adempiere.webui.editor.WTableDirEditor;
 import org.adempiere.webui.panel.ADForm;
 import org.adempiere.webui.panel.CustomForm;
 import org.adempiere.webui.panel.IFormController;
 import org.adempiere.webui.session.SessionManager;
 import org.adempiere.webui.util.ZKUpdateUtil;
 import org.adempiere.webui.window.Dialog;
+import org.compiere.model.MColumn;
+import org.compiere.model.MLookup;
+import org.compiere.model.MLookupFactory;
+import org.compiere.model.MOrg;
 import org.compiere.util.DB;
+import org.compiere.util.DisplayType;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
 import org.compiere.util.Util;
@@ -93,9 +101,11 @@ public class VacationCalendarFormController implements IFormController, EventLis
 
 		Vlayout content = new Vlayout();
 		Hlayout toolbar = new Hlayout();
+		
 		Button nextBtn = new Button();
 		Button previousBtn = new Button();
 		Button reloadBtn = new Button();
+		WTableDirEditor orgSelector = null;
 		
 		Calendars calendar = new Calendars();
 	}
@@ -115,17 +125,30 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		form.toolbar.setStyle("margin-top: 5px");
 		form.content.appendChild(form.toolbar);
 		
-		form.previousBtn.addActionListener(evt -> form.calendar.previousPage());
+		form.previousBtn.addActionListener(evt -> {form.calendar.previousPage(); updateModel();});
 		form.previousBtn.setLabel(Util.cleanAmp(Msg.getMsg(Env.getCtx(),"PreviousPage")));
 		form.toolbar.appendChild(form.previousBtn);
 		
-		form.nextBtn.addActionListener(evt -> form.calendar.nextPage());
+		form.nextBtn.addActionListener(evt -> {form.calendar.nextPage(); updateModel();});
 		form.nextBtn.setLabel(Util.cleanAmp(Msg.getMsg(Env.getCtx(),"NextPage")));
 		form.toolbar.appendChild(form.nextBtn);
 		
 		form.reloadBtn.addActionListener(evt -> updateModel());
 		form.reloadBtn.setLabel(Util.cleanAmp(Msg.getMsg(Env.getCtx(),"Refresh")));
 		form.toolbar.appendChild(form.reloadBtn);
+		
+		// Org Selector
+		MColumn mcol = MColumn.get(ctx, MOrg.Table_Name, MOrg.COLUMNNAME_AD_Org_ID);
+		MLookup lookup;
+		try {
+			lookup = MLookupFactory.get(ctx, 0, mcol.getAD_Column_ID(), DisplayType.TableDir, Env.getLanguage(ctx), mcol.getColumnName(), mcol.getAD_Reference_Value_ID(), false, "");			
+		} catch (Exception e) {
+			throw new AdempiereException(e);
+		}
+		form.orgSelector = new WTableDirEditor(MVacation.COLUMNNAME_AD_Org_ID, true, false, true, lookup);
+		form.orgSelector.setValue(Env.getAD_Org_ID(ctx));
+		form.toolbar.appendChild(form.orgSelector.getComponent());
+		form.orgSelector.addValueChangeListener(val -> updateModel());
 		
 		// Calendar
 		ZKUpdateUtil.setWidth(form.calendar, "100%");
@@ -188,20 +211,6 @@ public class VacationCalendarFormController implements IFormController, EventLis
 			scm.clear();
 		}
 		
-		// FIXME: Calculate start and end date, to limit the amount of events to load
-//		GregorianCalendar cal = new GregorianCalendar();
-//		cal.setTime(form.calendar.getCurrentDate());
-//		cal.set(Calendar.HOUR, 0);
-//		cal.set(Calendar.MINUTE, 0);
-//		cal.set(Calendar.SECOND, 0);
-//		cal.set(Calendar.MILLISECOND, 0);
-//		cal.set(Calendar.DAY_OF_MONTH, 1);
-//		cal.add(Calendar.DAY_OF_MONTH, -7);
-//		Timestamp startDate = new Timestamp(cal.getTimeInMillis());
-//		cal.add(Calendar.MONTH, 1);
-//		cal.add(Calendar.DAY_OF_MONTH, 14);
-//		Timestamp endDate = new Timestamp (cal.getTimeInMillis());
-		
 		// Add all entries to calendar model
 		for (var e : getVacation())
 			scm.add(e);
@@ -216,9 +225,25 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		LinkedList<Object> args = new LinkedList<>();
 		args.add(Env.getAD_Client_ID(ctx));
 		
-		// TODO: If Org_ID is given, limit to specific Org
+		// If Org_ID is given, limit to specific Org
+		int org = form.orgSelector.getValue() != null ? (int) form.orgSelector.getValue() : 0;
+		if (org > 0) {
+			sql.append("AND AD_Org_ID=? ");
+			args.add(org);
+		}
 		
-		// TODO: limit to time frame to reduce memory usage
+		// Limit to time frame to reduce memory usage
+		Calendar start = Calendar.getInstance();
+		start.setTime(form.calendar.getBeginDate());
+		start.add(Calendar.WEEK_OF_YEAR, -1);
+		sql.append("AND enddate > ? ");
+		args.add(new Timestamp(start.getTimeInMillis()));
+		
+		Calendar end = Calendar.getInstance();
+		end.setTime(form.calendar.getEndDate());
+		end.add(Calendar.WEEK_OF_YEAR, 1);
+		sql.append("AND startdate < ? ");
+		args.add(new Timestamp(end.getTimeInMillis()));
 		
 		LinkedList<VacationCalendarEvent> rtn = new LinkedList<>();
 		PreparedStatement ps = DB.prepareStatement(sql.toString(), trxname);
@@ -231,7 +256,7 @@ public class VacationCalendarFormController implements IFormController, EventLis
 				rtn.add(new VacationCalendarEvent(vac));
 			}
 		} catch (SQLException e) {
-			throw new AdempiereException("Error connection to DB while loading vacation");
+			throw new AdempiereException("Error connecting to DB while loading vacation");
 		} finally {
 			DB.close(rs, ps);
 		}

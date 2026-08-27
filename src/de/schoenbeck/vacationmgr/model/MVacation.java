@@ -47,10 +47,20 @@ public class MVacation extends X_SBVM_Vacation {
 	}
 	
 	@Override
+	protected boolean beforeDelete() {
+		//prevent deleting of approved vacation
+		if (isApproved())
+			return false;
+		return super.beforeDelete();
+	}
+	
+	@Override
 	protected boolean beforeSave(boolean newRecord) {
 		boolean local_success = true;
 		
-		if (is_ValueChanged(COLUMNNAME_IsApproved))
+		//TODO: if overlapping vacations exist, offer to merge them?
+		
+		if ( (!newRecord || isApproved()) && is_ValueChanged(COLUMNNAME_IsApproved))
 			local_success = updateVacationDays();
 		
 		return local_success && super.beforeSave(newRecord);

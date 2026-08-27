@@ -14,7 +14,6 @@ public class VacationFormFactory implements IFormFactory {
 	@Override
 	public ADForm newFormInstance(String formName) {
 		switch (formName) {
-		case "de.schoenbeck.vacationmgr.webui.VacationCalendarFormController":
 		case VacationCalendarFormController.FORM_KEY: return new VacationCalendarFormController().getForm();
 		}
 		

@@ -10,6 +10,7 @@ import java.util.Properties;
 import java.util.TimeZone;
 
 import org.adempiere.exceptions.AdempiereException;
+import org.adempiere.webui.component.Button;
 import org.adempiere.webui.panel.ADForm;
 import org.adempiere.webui.panel.CustomForm;
 import org.adempiere.webui.panel.IFormController;
@@ -19,6 +20,7 @@ import org.adempiere.webui.window.Dialog;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.compiere.util.Util;
 import org.idempiere.ui.zk.annotation.Form;
 import org.zkoss.calendar.Calendars;
 import org.zkoss.calendar.event.CalendarsEvent;
@@ -26,7 +28,7 @@ import org.zkoss.calendar.impl.SimpleCalendarModel;
 import org.zkoss.zk.ui.event.Event;
 import org.zkoss.zk.ui.event.EventListener;
 import org.zkoss.zul.Hlayout;
-import org.zkoss.zul.Label;
+import org.zkoss.zul.Style;
 import org.zkoss.zul.Vlayout;
 
 import de.schoenbeck.vacationmgr.model.MVacation;
@@ -34,7 +36,7 @@ import de.schoenbeck.vacationmgr.model.MVacation;
 @Form
 public class VacationCalendarFormController implements IFormController, EventListener<Event> {
 
-	public static final String FORM_KEY = "de.schoenbeck.vacationmgr.VacationCalendarForm";
+	public static final String FORM_KEY = "de.schoenbeck.vacationmgr.webui.VacationCalendarFormController";
 	private VacationCalendarForm form;
 	private Properties ctx = Env.getCtx();
 	private String trxname = null;
@@ -56,40 +58,44 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		
 		// Create Event
 		if (type.equals(CalendarsEvent.ON_EVENT_CREATE) && !Env.isReadOnlySession()) {
-			if (event instanceof CalendarsEvent) {
-				CalendarsEvent calendarsEvent = (CalendarsEvent) event;
-				VacationPopup requestWin = new VacationPopup(calendarsEvent, this.form);
-				SessionManager.getAppDesktop().showWindow(requestWin);
+			if (event instanceof CalendarsEvent e) {
+				VacationPopup popup = new VacationPopup(e, this);
+				SessionManager.getAppDesktop().showWindow(popup);
 			}
 		}
 		else if (type.equals(CalendarsEvent.ON_DAY_CLICK) && ! Env.isReadOnlySession()) {
 			if (event.getData() instanceof Date date) {
 				CalendarsEvent calendarsEvent = new CalendarsEvent(CalendarsEvent.ON_EVENT_CREATE, event.getTarget(), null, date, date, 0, 0, 0, 0);
-				VacationPopup requestWin = new VacationPopup(calendarsEvent, this.form);
-				SessionManager.getAppDesktop().showWindow(requestWin);
+				VacationPopup popup = new VacationPopup(calendarsEvent, this);
+				SessionManager.getAppDesktop().showWindow(popup);
 			}
 		}
 		
 		// Move Event
 		else if (type.equals(CalendarsEvent.ON_EVENT_UPDATE)) {
-			if (event instanceof CalendarsEvent) {
-				moveVacation((CalendarsEvent) event);
+			if (event instanceof CalendarsEvent e) {
+				moveVacation(e);
 				updateModel();
 			}
 		}
 		
 		// Open Event
-//		else if (type.equals(CalendarsEvent.ON_EVENT_EDIT))
-		
-		//TODO: add previous / next page buttons
-		//TODO: add refresh button
+		else if (type.equals(CalendarsEvent.ON_EVENT_EDIT)) {
+			if (event instanceof CalendarsEvent e) {
+				VacationPopup popup = new VacationPopup(e, this);
+				SessionManager.getAppDesktop().showWindow(popup);
+			}
+		}
 	}
 
-	private class VacationCalendarForm extends CustomForm {
+	protected class VacationCalendarForm extends CustomForm {
 		private static final long serialVersionUID = 8185017676759215454L;
 
 		Vlayout content = new Vlayout();
 		Hlayout toolbar = new Hlayout();
+		Button nextBtn = new Button();
+		Button previousBtn = new Button();
+		Button reloadBtn = new Button();
 		
 		Calendars calendar = new Calendars();
 	}
@@ -105,18 +111,40 @@ public class VacationCalendarFormController implements IFormController, EventLis
 
 		// Toolbar
 		ZKUpdateUtil.setWidth(form.toolbar, "100%");
+		ZKUpdateUtil.setHeight(form.toolbar, "35px");
+		form.toolbar.setStyle("margin-top: 5px");
 		form.content.appendChild(form.toolbar);
-		//FIXME:remove
-		Label debugLabel = new Label("Content in der Toolbar");
-		form.toolbar.appendChild(debugLabel);
+		
+		form.previousBtn.addActionListener(evt -> form.calendar.previousPage());
+		form.previousBtn.setLabel(Util.cleanAmp(Msg.getMsg(Env.getCtx(),"PreviousPage")));
+		form.toolbar.appendChild(form.previousBtn);
+		
+		form.nextBtn.addActionListener(evt -> form.calendar.nextPage());
+		form.nextBtn.setLabel(Util.cleanAmp(Msg.getMsg(Env.getCtx(),"NextPage")));
+		form.toolbar.appendChild(form.nextBtn);
+		
+		form.reloadBtn.addActionListener(evt -> updateModel());
+		form.reloadBtn.setLabel(Util.cleanAmp(Msg.getMsg(Env.getCtx(),"Refresh")));
+		form.toolbar.appendChild(form.reloadBtn);
 		
 		// Calendar
 		ZKUpdateUtil.setWidth(form.calendar, "100%");
 		ZKUpdateUtil.setVflex(form.calendar, "1");
-		TimeZone timezone = SessionManager.getAppDesktop().getClientInfo().timeZone;
-		form.calendar.addTimeZone(timezone.getID(), timezone);
+		
+		form.calendar.addSclass("vacation-calendar");
+		/** This style fixes an issue where the theme sets the calendar height to 300px */
+		Style calendarHeight = new Style();
+		calendarHeight.setContent("""
+				.vacation-calendar .z-calendars-month-cnt {
+			        min-height: 70svh;
+			    }
+				""");
+		form.appendChild(calendarHeight);
 		
 		form.calendar.setMold("month");
+		
+		TimeZone timezone = SessionManager.getAppDesktop().getClientInfo().timeZone;
+		form.calendar.addTimeZone(timezone.getID(), timezone);
 		
 		form.calendar.addEventListener(CalendarsEvent.ON_EVENT_CREATE, this);
 		form.calendar.addEventListener(CalendarsEvent.ON_EVENT_EDIT, this);
@@ -150,7 +178,7 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		vac.saveEx();
 	}
 
-	private void updateModel() {
+	protected void updateModel() {
 		// Prepare new model
 		SimpleCalendarModel scm = (SimpleCalendarModel) form.calendar.getModel();
 		if (scm == null) {

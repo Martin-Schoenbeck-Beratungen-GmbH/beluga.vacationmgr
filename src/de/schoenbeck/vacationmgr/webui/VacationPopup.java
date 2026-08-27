@@ -1,7 +1,5 @@
 package de.schoenbeck.vacationmgr.webui;
 
-import java.sql.Timestamp;
-import java.util.Calendar;
 import java.util.Properties;
 
 import org.adempiere.exceptions.AdempiereException;
@@ -30,7 +28,6 @@ import org.compiere.util.Msg;
 import org.zkoss.calendar.event.CalendarsEvent;
 import org.zkoss.zk.ui.event.Event;
 import org.zkoss.zk.ui.event.EventListener;
-import org.zkoss.zk.ui.event.Events;
 
 import de.schoenbeck.vacationmgr.model.MVacation;
 
@@ -39,10 +36,12 @@ public class VacationPopup extends Window implements EventListener<Event> {
 	private static final long serialVersionUID = -3121744018511303783L;
 	
 	/** Parent VacationCalendarForm; required for pushing a refresh event after saving the event */
-	private Window parent;
+	private VacationCalendarFormController parent;
 	
 	/** If true, no editing of details is allowed */
 	private boolean m_readOnly;
+	/** If the vacation is already approved */
+	private boolean m_isApproved = false;
 	
 	VacationCalendarEvent event;
 
@@ -59,7 +58,7 @@ public class VacationPopup extends Window implements EventListener<Event> {
 
 	private ConfirmPanel field_confirmButton;
 
-	public VacationPopup(CalendarsEvent e, Window parent) {
+	public VacationPopup(CalendarsEvent e, VacationCalendarFormController parent) {
 		super();
 		
 		this.parent = parent;
@@ -91,6 +90,9 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		this.setClosable(true);
 		
 		m_readOnly = isReadOnly(ctx, event);
+		// The vacation is already approved
+		if (event.vacationID > 0 && new MVacation(ctx, event.vacationID, null).isApproved())
+			m_isApproved = true;
 		
 		// Build layout
 		Grid grid = makeGrid(ctx, event);
@@ -103,10 +105,6 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		if (!MRole.getDefault().canUpdate(
 				Env.getAD_Client_ID(ctx), Env.getAD_Org_ID(ctx), 
 				MVacation.Table_ID, 0, false))
-			return true;
-		
-		// The vacation is already approved
-		if (event.vacationID > 0 && new MVacation(ctx, event.vacationID, null).isApproved())
 			return true;
 		
 		return false;
@@ -128,6 +126,8 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		Label lbl;
 		MColumn mcol;
 		Lookup lookup;
+		/** Get data from existing event */
+		MVacation vac = event.vacationID > 0 ? new MVacation(ctx, event.vacationID, null) : null;
 		
 		// User
 		row = new Row();
@@ -141,8 +141,14 @@ public class VacationPopup extends Window implements EventListener<Event> {
 			throw new AdempiereException(e);
 		}
 		field_ADUser = new WTableDirEditor(MVacation.COLUMNNAME_AD_User_ID, true, false, true, lookup);
-		field_ADUser.setValue(Env.getAD_User_ID(ctx));
+		// Blocked if read-only or update
+		field_ADUser.setReadWrite(!m_readOnly && vac==null);
 		row.appendChild(field_ADUser.getComponent());
+		
+		if (vac != null)
+			field_ADUser.setValue(vac.getAD_User_ID());
+		else
+			field_ADUser.setValue(Env.getAD_User_ID(ctx));
 		
 		// Start Date
 		row = new Row();
@@ -150,8 +156,13 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		lbl = new Label(Msg.getElement(ctx, MVacation.COLUMNNAME_StartDate));
 		row.appendChild( lbl.rightAlign() );
 		field_startDate = new Datebox();
+		field_startDate.setDisabled(m_readOnly || m_isApproved);
 		row.appendChild(field_startDate);
-		field_startDate.setValue(event.getBeginDate());
+		
+		if (vac != null)
+			field_startDate.setValue(vac.getStartDate());
+		else 
+			field_startDate.setValue(event.getBeginDate());
 		
 		// End Date
 		row = new Row();
@@ -159,8 +170,13 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		lbl = new Label(Msg.getElement(ctx, MVacation.COLUMNNAME_EndDate));
 		row.appendChild( lbl.rightAlign() );
 		field_endDate = new Datebox();
+		field_endDate.setDisabled(m_readOnly || m_isApproved);
 		row.appendChild(field_endDate);
-		field_endDate.setValue(event.getEndDate());
+		
+		if (vac != null)
+			field_endDate.setValue(vac.getEndDate());
+		else
+			field_endDate.setValue(event.getEndDate());
 		
 		// Partial Vacation Day
 		row = new Row();
@@ -168,6 +184,8 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		lbl = new Label(Msg.getElement(ctx, MVacation.COLUMNNAME_IsPartialVacationDay));
 		row.appendChild( lbl.rightAlign() );
 		field_isPartialVacationDay = new Checkbox();
+		field_isPartialVacationDay.setDisabled(m_readOnly || m_isApproved);
+		field_isPartialVacationDay.setChecked( vac != null && vac.isPartialVacationDay() );
 		row.appendChild(field_isPartialVacationDay);
 		
 		// Description
@@ -176,7 +194,11 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		lbl = new Label(Msg.getElement(ctx, MVacation.COLUMNNAME_Description));
 		row.appendChild( lbl.rightAlign() );
 		field_description = new Textbox();
+		field_description.setDisabled(m_readOnly || m_isApproved);
 		row.appendChild(field_description);
+		
+		if (vac != null)
+			field_description.setValue(vac.getDescription());
 		
 		// Is Approved
 		row = new Row();
@@ -185,7 +207,8 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		row.appendChild( lbl.rightAlign() );
 		//FIXME: may need to always be disabled, requires adding another way to approve the vacation
 		field_isApproved = new Checkbox();
-		field_isApproved.setDisabled(event.vacationID > 0 && new MVacation(ctx, event.vacationID, null).isApproved());
+		field_isApproved.setDisabled(event.vacationID <= 0);
+		field_isApproved.setChecked(m_isApproved);
 		row.appendChild(field_isApproved);
 		
 		// Confirm Button
@@ -194,6 +217,8 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		field_confirmButton = new ConfirmPanel();
 		field_confirmButton.addActionListener(this);
 		row.appendChild(field_confirmButton);
+		
+		// Remove Button
 		
 		return grid;
 	}
@@ -204,7 +229,7 @@ public class VacationPopup extends Window implements EventListener<Event> {
 			this.detach();
 		else if (event.getTarget() == field_confirmButton.getButton(ConfirmPanel.A_OK)) {
 			createOrUpdateVacation();
-			Events.postEvent("onRefresh", parent, null);
+			parent.updateModel();
 			this.detach();
 		}
 	}
@@ -214,17 +239,17 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		
 		Integer userid = (Integer) field_ADUser.getValue();
 		if (userid == null)
-			throw new AdempiereException(); //FIXME: misses "mandatory" message
+			throw new AdempiereException(Msg.getMsg(Env.getCtx(), "FillMandatory") + Msg.getElement(Env.getCtx(), MVacation.COLUMNNAME_AD_User_ID));
 		vac.setAD_User_ID(userid);
 		
 		vac.setStartDate(field_startDate.getValue());
 		vac.setEndDate(field_endDate.getValue());
 		
-		vac.set_Partial(field_isPartialVacationDay.getValue() != null ? field_isPartialVacationDay.getValue() : false);
+		vac.set_Partial(field_isPartialVacationDay.isChecked());
 		
 		vac.setDescription(field_description.getValue());
 		
-		vac.setIsApproved(field_isApproved.getValue() != null ? field_isApproved.getValue() : false);
+		vac.setIsApproved(field_isApproved.isChecked());
 		
 		vac.saveEx();
 	}

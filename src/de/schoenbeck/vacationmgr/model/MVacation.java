@@ -1,7 +1,9 @@
 package de.schoenbeck.vacationmgr.model;
 
 import java.math.BigDecimal;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -12,6 +14,7 @@ import java.util.Set;
 
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.model.MUser;
+import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
 
@@ -49,8 +52,10 @@ public class MVacation extends X_SBVM_Vacation {
 	@Override
 	protected boolean beforeDelete() {
 		//prevent deleting of approved vacation
-		if (isApproved())
+		if (isApproved()) {
+			log.saveError("Error", Msg.getMsg(getCtx(), "SBVM_ApprovedCannotBeDeleted"));
 			return false;
+		}
 		return super.beforeDelete();
 	}
 	
@@ -115,6 +120,8 @@ public class MVacation extends X_SBVM_Vacation {
 	}
 	
 	/**
+	 * Calculates the net amount of actual vacation days.
+	 * This removes non-work days and non-business days.
 	 * @return the amount of work days this vacation "costs"
 	 */
 	private BigDecimal getVacationDays () {
@@ -137,6 +144,36 @@ public class MVacation extends X_SBVM_Vacation {
 	            duration++;
 	        }
 	    }
+	    
+	    // Pick non-business days that fall into the time frame and remove them.
+	    final String nonbusinessSQL = """
+	    		SELECT *
+				FROM C_NonBusinessDay
+				WHERE AD_Client_ID=?
+				AND AD_Org_ID IN (0,?)
+				AND date1 BETWEEN ? AND ?
+				AND IsActive = 'Y'
+	    		""";
+	    PreparedStatement ps = DB.prepareStatement(nonbusinessSQL, get_TrxName());
+	    ResultSet rs = null;
+	    try {
+			DB.setParameters(ps, new Object[] {
+					user.getAD_Client_ID(),
+					getAD_Org_ID(),
+					getStartDate(),
+					getEndDate()
+					});
+			rs = ps.executeQuery();
+			
+			while (rs.next()) {
+				if (workingDays.contains( rs.getDate("date1").toLocalDate().getDayOfWeek() ))
+					duration--;
+			}
+		} catch (SQLException e) {
+			throw new AdempiereException(e);
+		} finally {
+			DB.close(rs, ps);
+		}
 		
 		return new BigDecimal(duration);
 	}

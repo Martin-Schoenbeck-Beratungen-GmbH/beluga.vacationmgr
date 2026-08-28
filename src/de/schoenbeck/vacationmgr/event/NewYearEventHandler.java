@@ -47,7 +47,7 @@ public class NewYearEventHandler extends AbstractEventHandler {
 				UPDATE AD_User SET
 				SBVM_CarryoverDays = SBVM_RemainingDays,
 				SBVM_RemainingDays = (
-					SELECT SBVM_RemainingDays
+					SELECT conf.SBVM_TotalDays
 					FROM SBVM_VacationConfiguration conf
 					WHERE conf.SBVM_VacationConfiguration_ID = AD_User.SBVM_VacationConfiguration_ID
 				)
@@ -80,7 +80,12 @@ public class NewYearEventHandler extends AbstractEventHandler {
 	@Override
 	protected void initialize() {
 		// After open/close period process
-		registerProcessEvent(IEventTopics.AFTER_PROCESS, "org.compiere.process.PeriodStatus");
+//		registerProcessEvent(IEventTopics.AFTER_PROCESS, "org.compiere.process.PeriodStatus");
+		
+		/*
+		 * FIXME: This event handler is extremely hard to control and will cause more harm than good.
+		 * This desperately needs an elegant replacement. 
+		 */
 	}
 
 	@Reference(cardinality = ReferenceCardinality.MANDATORY)

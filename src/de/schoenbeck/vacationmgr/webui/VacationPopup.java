@@ -3,6 +3,8 @@ package de.schoenbeck.vacationmgr.webui;
 import java.util.Properties;
 
 import org.adempiere.exceptions.AdempiereException;
+import org.adempiere.webui.LayoutUtils;
+import org.adempiere.webui.component.Button;
 import org.adempiere.webui.component.Checkbox;
 import org.adempiere.webui.component.Column;
 import org.adempiere.webui.component.Columns;
@@ -14,10 +16,15 @@ import org.adempiere.webui.component.Label;
 import org.adempiere.webui.component.Row;
 import org.adempiere.webui.component.Rows;
 import org.adempiere.webui.component.Textbox;
+import org.adempiere.webui.component.ToolBarButton;
 import org.adempiere.webui.component.Window;
 import org.adempiere.webui.editor.WTableDirEditor;
+import org.adempiere.webui.event.DialogEvents;
+import org.adempiere.webui.theme.ITheme;
 import org.adempiere.webui.theme.ThemeManager;
+import org.adempiere.webui.util.Icon;
 import org.adempiere.webui.util.ZKUpdateUtil;
+import org.adempiere.webui.window.Dialog;
 import org.compiere.model.Lookup;
 import org.compiere.model.MColumn;
 import org.compiere.model.MLookupFactory;
@@ -25,18 +32,18 @@ import org.compiere.model.MRole;
 import org.compiere.util.DisplayType;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.compiere.util.Util;
 import org.zkoss.calendar.event.CalendarsEvent;
+import org.zkoss.zk.ui.Executions;
 import org.zkoss.zk.ui.event.Event;
 import org.zkoss.zk.ui.event.EventListener;
+import org.zkoss.zk.ui.event.Events;
 
 import de.schoenbeck.vacationmgr.model.MVacation;
 
 public class VacationPopup extends Window implements EventListener<Event> {
 
 	private static final long serialVersionUID = -3121744018511303783L;
-	
-	/** Parent VacationCalendarForm; required for pushing a refresh event after saving the event */
-	private VacationCalendarFormController parent;
 	
 	/** If true, no editing of details is allowed */
 	private boolean m_readOnly;
@@ -49,6 +56,8 @@ public class VacationPopup extends Window implements EventListener<Event> {
 	private WTableDirEditor field_ADUser;
 	/** Input fields for the vacation's time window */
 	private Datebox field_startDate, field_endDate;
+	/** Row "Partial Vacation Day" with label and checkbox; ref necessary for conditional visibility */
+	private Row rowPartialVacationDay;
 	/** Input field to designate if this vacation is only half a vacation day */
 	private Checkbox field_isPartialVacationDay;
 	/** Input field for an optional description */
@@ -56,12 +65,16 @@ public class VacationPopup extends Window implements EventListener<Event> {
 	/** Input field designating approval */
 	private Checkbox field_isApproved;
 
+	/** Save the model record */
 	private ConfirmPanel field_confirmButton;
+	/** Delete the model record */
+	private Button field_rmButton;
 
 	public VacationPopup(CalendarsEvent e, VacationCalendarFormController parent) {
 		super();
 		
-		this.parent = parent;
+		this.setFireWindowCloseEventOnDetach(true);
+		this.addEventListener(DialogEvents.ON_WINDOW_CLOSE, evt -> {parent.updateModel();});
 		
 		event = (VacationCalendarEvent) e.getCalendarEvent();
 		
@@ -143,6 +156,7 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		field_ADUser = new WTableDirEditor(MVacation.COLUMNNAME_AD_User_ID, true, false, true, lookup);
 		// Blocked if read-only or update
 		field_ADUser.setReadWrite(!m_readOnly && vac==null);
+		ZKUpdateUtil.setWidth(field_ADUser.getComponent(), "90%");
 		row.appendChild(field_ADUser.getComponent());
 		
 		if (vac != null)
@@ -180,6 +194,7 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		
 		// Partial Vacation Day
 		row = new Row();
+		rowPartialVacationDay = row;
 		rows.appendChild(row);
 		lbl = new Label(Msg.getElement(ctx, MVacation.COLUMNNAME_IsPartialVacationDay));
 		row.appendChild( lbl.rightAlign() );
@@ -187,6 +202,15 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		field_isPartialVacationDay.setDisabled(m_readOnly || m_isApproved);
 		field_isPartialVacationDay.setChecked( vac != null && vac.isPartialVacationDay() );
 		row.appendChild(field_isPartialVacationDay);
+		
+		// Conditional Visibility
+		rowPartialVacationDay.setVisible(field_endDate.getValue().equals(field_startDate.getValue()));
+		field_startDate.addEventListener(Events.ON_CHANGE, evt -> {
+			rowPartialVacationDay.setVisible(field_endDate.getValue().equals(field_startDate.getValue()));
+		});
+		field_endDate.addEventListener(Events.ON_CHANGE, evt -> {
+			rowPartialVacationDay.setVisible(field_endDate.getValue().equals(field_startDate.getValue()));
+		});
 		
 		// Description
 		row = new Row();
@@ -219,8 +243,51 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		row.appendChild(field_confirmButton);
 		
 		// Remove Button
+		field_rmButton = createButton("Delete", "Delete");
+		field_rmButton.setDisabled(m_isApproved || event.vacationID <= 0);
+		field_rmButton.addEventListener(Events.ON_CLICK, evt -> {
+			Dialog.ask(0, "DeleteRecord?", answer -> {
+				if (answer) {
+					new MVacation(Env.getCtx(), event.vacationID, null).deleteEx(false);
+					this.detach();
+				}
+			});
+		});
+        row.appendChild(field_rmButton);
 		
 		return grid;
+	}
+	
+	/**
+	 * Create new toolbar button
+	 * @param name button name (BTNPREFIX+name)
+	 * @param image image name (images/image+suffix) or iconSclass name (z-icon-image)
+	 * @param tooltip
+	 * @return {@link ToolBarButton}
+	 */
+	private Button createButton(String name, String image) {
+    	Button btn = new Button();
+    	btn.setName("btn"+name);
+    	btn.setId(btn.getName());
+    	if (image != null) 
+    	{
+    		if (ThemeManager.isUseFontIconForImage()) {
+    			String iconSclass = Icon.getIconSclass(image);
+    			btn.setIconSclass(iconSclass);
+    			LayoutUtils.addSclass("font-icon-toolbar-button", btn);
+    		} else {
+    			Executions.createComponents(ThemeManager.getPreference(), this, null);
+    			String size = Env.getContext(Env.getCtx(), ITheme.ZK_TOOLBAR_BUTTON_SIZE);
+    			String suffix = "24.png";
+    			if (!Util.isEmpty(size)) {
+    				suffix = size + ".png";
+    			}
+    			btn.setImage(ThemeManager.getThemeResource("images/"+image + suffix));
+    		}
+    	}
+    	LayoutUtils.addSclass("toolbar-button", btn);
+    	
+    	return btn;
 	}
 	
 	@Override
@@ -229,7 +296,6 @@ public class VacationPopup extends Window implements EventListener<Event> {
 			this.detach();
 		else if (event.getTarget() == field_confirmButton.getButton(ConfirmPanel.A_OK)) {
 			createOrUpdateVacation();
-			parent.updateModel();
 			this.detach();
 		}
 	}

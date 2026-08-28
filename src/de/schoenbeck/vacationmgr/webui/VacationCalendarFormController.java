@@ -13,6 +13,7 @@ import java.util.TimeZone;
 
 import org.adempiere.exceptions.AdempiereException;
 import org.adempiere.webui.component.Button;
+import org.adempiere.webui.component.Combobox;
 import org.adempiere.webui.editor.WTableDirEditor;
 import org.adempiere.webui.panel.ADForm;
 import org.adempiere.webui.panel.CustomForm;
@@ -35,7 +36,9 @@ import org.zkoss.calendar.event.CalendarsEvent;
 import org.zkoss.calendar.impl.SimpleCalendarModel;
 import org.zkoss.zk.ui.event.Event;
 import org.zkoss.zk.ui.event.EventListener;
+import org.zkoss.zk.ui.event.Events;
 import org.zkoss.zul.Hlayout;
+import org.zkoss.zul.ListModelArray;
 import org.zkoss.zul.Style;
 import org.zkoss.zul.Vlayout;
 
@@ -105,7 +108,9 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		Button nextBtn = new Button();
 		Button previousBtn = new Button();
 		Button reloadBtn = new Button();
+		
 		WTableDirEditor orgSelector = null;
+		Combobox approvedSelector = null;
 		
 		Calendars calendar = new Calendars();
 	}
@@ -149,6 +154,17 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		form.orgSelector.setValue(Env.getAD_Org_ID(ctx));
 		form.toolbar.appendChild(form.orgSelector.getComponent());
 		form.orgSelector.addValueChangeListener(val -> updateModel());
+		
+		// Approved Selector
+		final String[] approvedOptions = {
+			"",
+			Msg.getElement(ctx, "IsApproved"),
+			Msg.getMsg(ctx, "NotApproved")
+		};
+		form.approvedSelector = new Combobox();
+		form.approvedSelector.setModel(new ListModelArray<String>(approvedOptions, true));
+		form.approvedSelector.addEventListener(Events.ON_CHANGE, evt -> updateModel());
+		form.toolbar.appendChild(form.approvedSelector);
 		
 		// Calendar
 		ZKUpdateUtil.setWidth(form.calendar, "100%");
@@ -197,7 +213,12 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		}
 		
 		vac.setStartDate(target.getBeginDate());
-		vac.setEndDate(target.getEndDate());
+		// Remove one day from end date, because the display is 1 bigger than the backend model
+		Calendar cal = Calendar.getInstance();
+		cal.setTime(target.getEndDate());
+		cal.add(Calendar.DAY_OF_YEAR, -1);
+		vac.setEndDate(new Date(cal.getTimeInMillis()));
+		
 		vac.saveEx();
 	}
 
@@ -225,13 +246,6 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		LinkedList<Object> args = new LinkedList<>();
 		args.add(Env.getAD_Client_ID(ctx));
 		
-		// If Org_ID is given, limit to specific Org
-		int org = form.orgSelector.getValue() != null ? (int) form.orgSelector.getValue() : 0;
-		if (org > 0) {
-			sql.append("AND AD_Org_ID=? ");
-			args.add(org);
-		}
-		
 		// Limit to time frame to reduce memory usage
 		Calendar start = Calendar.getInstance();
 		start.setTime(form.calendar.getBeginDate());
@@ -244,6 +258,20 @@ public class VacationCalendarFormController implements IFormController, EventLis
 		end.add(Calendar.WEEK_OF_YEAR, 1);
 		sql.append("AND startdate < ? ");
 		args.add(new Timestamp(end.getTimeInMillis()));
+		
+		// OPTIONAL: If Org_ID is given, limit to specific Org
+		int org = form.orgSelector.getValue() != null ? (int) form.orgSelector.getValue() : 0;
+		if (org > 0) {
+			sql.append("AND AD_Org_ID=? ");
+			args.add(org);
+		}
+		
+		// OPTIONAL: Limit to "approved" or "not approved"
+		int selection = form.approvedSelector.getSelectedIndex();
+		if (selection == 1 || selection == 2) {
+			sql.append("AND IsApproved=? ");
+			args.add( selection == 1 ? "Y" : "N" );
+		}
 		
 		LinkedList<VacationCalendarEvent> rtn = new LinkedList<>();
 		PreparedStatement ps = DB.prepareStatement(sql.toString(), trxname);

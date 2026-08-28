@@ -18,6 +18,9 @@ The vacation request will be created.
 Any requested vacations can be clicked to open it in the same popup.  
 When the vacation is marked *Approved* and saved:
 - It can no longer be modified.
-- The employee's *Remaining Vacation Days* will be adjusted according to the vacation's duration and their *Working Week*.
+- The employee's *Remaining Vacation Days* will be adjusted. Relevant for the calculation:
+    - the vacation's start and end dates
+    - the employee's *Working Week*
+    - any *non-Business Days* configured for the Organisation (or *) within the time frame
 ### Common Issues
 - When the server's timezone and iDempiere's timezone diverge, the calendar will show erratic behavior concerning the default values on dates.

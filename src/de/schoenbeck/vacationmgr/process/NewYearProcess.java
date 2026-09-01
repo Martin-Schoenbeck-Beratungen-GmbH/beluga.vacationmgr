@@ -21,9 +21,9 @@ public class NewYearProcess extends SvrProcess {
 		// set current vacation to config default
 		final String sql = """
 				UPDATE AD_User SET
-				SBVM_CarryoverDays = SBVM_RemainingDays,
+				SBVM_CarryoverDays = GREATEST(SBVM_RemainingDays, 0),
 				SBVM_RemainingDays = (
-					SELECT conf.SBVM_TotalDays
+					SELECT LEAST(conf.SBVM_TotalDays, SBVM_RemainingDays+conf.SBVM_TotalDays)
 					FROM SBVM_VacationConfiguration conf
 					WHERE conf.SBVM_VacationConfiguration_ID = AD_User.SBVM_VacationConfiguration_ID
 				)

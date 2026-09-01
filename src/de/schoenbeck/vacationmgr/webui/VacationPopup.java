@@ -1,5 +1,6 @@
 package de.schoenbeck.vacationmgr.webui;
 
+import java.math.BigDecimal;
 import java.util.Properties;
 
 import org.adempiere.exceptions.AdempiereException;
@@ -29,6 +30,7 @@ import org.compiere.model.Lookup;
 import org.compiere.model.MColumn;
 import org.compiere.model.MLookupFactory;
 import org.compiere.model.MRole;
+import org.compiere.model.MUser;
 import org.compiere.util.DisplayType;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
@@ -40,6 +42,7 @@ import org.zkoss.zk.ui.event.EventListener;
 import org.zkoss.zk.ui.event.Events;
 
 import de.schoenbeck.vacationmgr.model.MVacation;
+import de.schoenbeck.vacationmgr.model.SBVMModelFactory;
 
 public class VacationPopup extends Window implements EventListener<Event> {
 
@@ -296,7 +299,6 @@ public class VacationPopup extends Window implements EventListener<Event> {
 			this.detach();
 		else if (event.getTarget() == field_confirmButton.getButton(ConfirmPanel.A_OK)) {
 			createOrUpdateVacation();
-			this.detach();
 		}
 	}
 	
@@ -311,12 +313,26 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		vac.setStartDate(field_startDate.getValue());
 		vac.setEndDate(field_endDate.getValue());
 		
-		vac.set_Partial(field_isPartialVacationDay.isChecked());
+		vac.setIsPartialVacationDay(field_isPartialVacationDay.isChecked());
 		
 		vac.setDescription(field_description.getValue());
 		
 		vac.setIsApproved(field_isApproved.isChecked());
 		
-		vac.saveEx();
+		BigDecimal available = (BigDecimal) new MUser(Env.getCtx(), userid, null).get_Value(SBVMModelFactory.MUSER_COLUMNNAME_RemainingDays);
+		boolean moreThanAvailable = vac.getVacationDays().compareTo(available) > 0; 
+		
+		if (moreThanAvailable) {
+			String msg = Msg.getMsg(Env.getCtx(), "SBVM_MoreThanAvailableQuestion", new Object[] {vac.getVacationDays(), available});
+			Dialog.ask(0, msg, answer -> {
+				if (answer) {
+					vac.saveEx();
+					this.detach();
+				}
+			});
+		} else {
+			vac.saveEx();
+			this.detach();
+		}
 	}
 }

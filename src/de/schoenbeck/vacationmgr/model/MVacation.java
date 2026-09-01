@@ -124,7 +124,7 @@ public class MVacation extends X_SBVM_Vacation {
 	 * This removes non-work days and non-business days.
 	 * @return the amount of work days this vacation "costs"
 	 */
-	private BigDecimal getVacationDays () {
+	public BigDecimal getVacationDays () {
 		if (getStartDate().equals(getEndDate()) && isPartialVacationDay())
 			return new BigDecimal(0.5);
 		

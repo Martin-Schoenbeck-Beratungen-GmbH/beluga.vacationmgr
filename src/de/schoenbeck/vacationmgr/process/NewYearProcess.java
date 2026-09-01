@@ -1,0 +1,42 @@
+package de.schoenbeck.vacationmgr.process;
+
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+
+import org.adempiere.base.annotation.Process;
+import org.adempiere.exceptions.AdempiereException;
+import org.compiere.process.SvrProcess;
+import org.compiere.util.DB;
+
+@Process
+public class NewYearProcess extends SvrProcess {
+
+	@Override
+	protected void prepare() {}
+
+	@Override
+	protected String doIt() throws Exception {
+		// for each user:
+		// pass current vacation to carryover
+		// set current vacation to config default
+		final String sql = """
+				UPDATE AD_User SET
+				SBVM_CarryoverDays = SBVM_RemainingDays,
+				SBVM_RemainingDays = (
+					SELECT conf.SBVM_TotalDays
+					FROM SBVM_VacationConfiguration conf
+					WHERE conf.SBVM_VacationConfiguration_ID = AD_User.SBVM_VacationConfiguration_ID
+				)
+				WHERE AD_Client_ID = ?
+				""";
+		PreparedStatement ps = DB.prepareStatement(sql, null);
+		try {
+			ps.setInt(1, getAD_Client_ID());
+			ps.execute();
+		} catch (SQLException e) {
+			throw new AdempiereException(e);
+		}
+		
+		return "@Success@";
+	}
+}

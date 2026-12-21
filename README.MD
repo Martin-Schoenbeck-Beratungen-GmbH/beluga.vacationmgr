@@ -4,6 +4,7 @@
 Create a **Vacation Configuration**.
 - **Total Days** is the amount of vacation days in a year.
 - **Carryover Time** is an amount of days after the start of a new year where the user can still use last year's vacation days.
+
 Create a **Working Week**.
 - Mark the days where the user is working. Any others will not be regarded when calculating vacation time.
 

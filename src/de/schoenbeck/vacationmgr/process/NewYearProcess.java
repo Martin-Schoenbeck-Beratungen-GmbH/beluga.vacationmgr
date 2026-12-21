@@ -29,7 +29,7 @@ public class NewYearProcess extends SvrProcess {
 				)
 				WHERE AD_Client_ID = ?
 				""";
-		PreparedStatement ps = DB.prepareStatement(sql, null);
+		PreparedStatement ps = DB.prepareStatement(sql, get_TrxName());
 		try {
 			ps.setInt(1, getAD_Client_ID());
 			ps.execute();

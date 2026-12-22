@@ -1,6 +1,8 @@
 package de.schoenbeck.vacationmgr.event;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
 
 import org.adempiere.base.event.AbstractEventHandler;
 import org.adempiere.base.event.IEventManager;
@@ -51,6 +53,10 @@ public class UserUpdated extends AbstractEventHandler {
 		// If the total was reduced, this also reduces the remaining days.
 		BigDecimal newValue = configDiff.add(daysRemaining);
 		user.set_ValueOfColumn(SBVMModelFactory.MUSER_COLUMNNAME_RemainingDays, newValue);
+		
+		// Set the last carryover date if it was never set before
+		if (user.get_Value(SBVMModelFactory.MUSER_COLUMNNAME_LAST_CARRYOVER) == null)
+			user.set_ValueOfColumn(SBVMModelFactory.MUSER_COLUMNNAME_LAST_CARRYOVER, Timestamp.from(Instant.now()));
 	}
 	
 	@Override

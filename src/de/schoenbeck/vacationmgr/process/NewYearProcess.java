@@ -21,6 +21,7 @@ public class NewYearProcess extends SvrProcess {
 		// set current vacation to config default
 		final String sql = """
 				UPDATE AD_User SET
+				SBVM_LastCarryover = now(),
 				SBVM_CarryoverDays = GREATEST(SBVM_RemainingDays, 0),
 				SBVM_RemainingDays = (
 					SELECT LEAST(conf.SBVM_TotalDays, SBVM_RemainingDays+conf.SBVM_TotalDays)
@@ -28,6 +29,10 @@ public class NewYearProcess extends SvrProcess {
 					WHERE conf.SBVM_VacationConfiguration_ID = AD_User.SBVM_VacationConfiguration_ID
 				)
 				WHERE AD_Client_ID = ?
+				AND (
+					DATE_TRUNC('year', now()) <> DATE_TRUNC('year', SBVM_LastCarryover)
+					OR SBVM_LastCarryover IS NULL
+				)
 				""";
 		PreparedStatement ps = DB.prepareStatement(sql, get_TrxName());
 		try {

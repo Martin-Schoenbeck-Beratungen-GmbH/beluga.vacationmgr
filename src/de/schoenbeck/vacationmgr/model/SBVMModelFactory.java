@@ -18,6 +18,7 @@ public class SBVMModelFactory extends AbstractModelFactory {
 	public final static String MUSER_COLUMNNAME_WorkWeek_ID = "SBVM_WorkingWeek_ID";
 	public final static String MUSER_COLUMNNAME_RemainingDays = "sbvm_remainingdays";
 	public final static String MUSER_COLUMNNAME_CarryoverDays = "sbvm_carryoverdays";
+	public final static String MUSER_COLUMNNAME_LAST_CARRYOVER = "SBVM_LastCarryover";
 
 	@Override
 	public Class<?> getClass(String tableName) {

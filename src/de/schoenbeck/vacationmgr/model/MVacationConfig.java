@@ -1,7 +1,13 @@
 package de.schoenbeck.vacationmgr.model;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
+import java.util.List;
 import java.util.Properties;
+
+import org.compiere.model.MUser;
+import org.compiere.model.Query;
+import org.compiere.util.Env;
 
 public class MVacationConfig extends X_SBVM_VacationConfiguration {
 
@@ -29,4 +35,27 @@ public class MVacationConfig extends X_SBVM_VacationConfiguration {
 		super(ctx, SBVM_VacationConfiguration_UU, trxName);
 	}
 	
+	@Override
+	protected boolean afterSave(boolean newRecord, boolean success) {
+		
+		if (!success) super.afterSave(newRecord, success);
+		
+		if (!newRecord) {
+			BigDecimal difference = (BigDecimal) get_ValueDifference(COLUMNNAME_SBVM_TotalDays);
+			if (difference != null && difference.compareTo(Env.ZERO) != 0) {
+				List<MUser> usersInUse = new Query(getCtx(), MUser.Table_Name, COLUMNNAME_SBVM_VacationConfiguration_ID + "=?", get_TrxName())
+						.setClient_ID()
+						.setParameters(get_ID())
+						.list();
+				
+				for (var u : usersInUse) {
+					BigDecimal remaining = (BigDecimal) u.get_Value(SBVMModelFactory.MUSER_COLUMNNAME_RemainingDays);
+					u.set_ValueOfColumn(SBVMModelFactory.MUSER_COLUMNNAME_RemainingDays, remaining.add(difference));
+					u.saveEx(get_TrxName());
+				}
+			}
+		}
+		
+		return super.afterSave(newRecord, success);
+	}
 }

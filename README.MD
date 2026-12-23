@@ -1,6 +1,11 @@
 # Beluga Vacation Manager
 ## In Practice
 ### Configuration
+Add the approval permission to a role.
+- Go to `Role Data Access` > `Column Access`
+- Add an entry for table `SBVM_Vacation`, column `IsApproved`
+- No role needs read-only access here, but having read/write access allows the role to approve vacations
+
 Create a **Vacation Configuration**.
 - **Total Days** is the amount of vacation days in a year.
 - **Carryover Time** is an amount of days after the start of a new year where the user can still use last year's vacation days.

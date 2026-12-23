@@ -26,11 +26,14 @@ import org.adempiere.webui.theme.ThemeManager;
 import org.adempiere.webui.util.Icon;
 import org.adempiere.webui.util.ZKUpdateUtil;
 import org.adempiere.webui.window.Dialog;
+import org.compiere.model.I_AD_Column_Access;
 import org.compiere.model.Lookup;
 import org.compiere.model.MColumn;
+import org.compiere.model.MColumnAccess;
 import org.compiere.model.MLookupFactory;
 import org.compiere.model.MRole;
 import org.compiere.model.MUser;
+import org.compiere.model.Query;
 import org.compiere.util.DisplayType;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
@@ -232,9 +235,13 @@ public class VacationPopup extends Window implements EventListener<Event> {
 		rows.appendChild(row);
 		lbl = new Label(Msg.getElement(ctx, MVacation.COLUMNNAME_IsApproved));
 		row.appendChild( lbl.rightAlign() );
-		//FIXME: may need to always be disabled, requires adding another way to approve the vacation
 		field_isApproved = new Checkbox();
-		field_isApproved.setDisabled(event.vacationID <= 0);
+		
+		boolean isnew = event.vacationID <= 0;
+		// Cannot use MRole.getDefault().isColumnAccess, because that assumes exclusive access
+		field_isApproved.setDisabled(isnew || !hasColumnAccessInclusive(
+						MRole.getDefault().getAD_Role_ID(),
+						MColumn.getColumn_ID(MVacation.Table_Name, MVacation.COLUMNNAME_IsApproved)));
 		field_isApproved.setChecked(m_isApproved);
 		row.appendChild(field_isApproved);
 		
@@ -334,5 +341,13 @@ public class VacationPopup extends Window implements EventListener<Event> {
 			vac.saveEx();
 			this.detach();
 		}
+	}
+	
+	private boolean hasColumnAccessInclusive(int ad_role_id, int ad_column_id) {
+		MColumnAccess ad_column_access = new Query(Env.getCtx(), I_AD_Column_Access.Table_Name, "AD_Role_ID=? AND AD_Column_ID=?", null)
+				.setParameters(ad_role_id, ad_column_id)
+				.first();
+		
+		return ad_column_access != null && !ad_column_access.isReadOnly();
 	}
 }

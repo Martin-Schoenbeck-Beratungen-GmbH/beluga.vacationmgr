@@ -30,3 +30,4 @@ When the vacation is marked *Approved* and saved:
     - any *non-Business Days* configured for the Organisation (or *) within the time frame
 ### Common Issues
 - When the server's timezone and iDempiere's timezone diverge, the calendar will show erratic behavior concerning the default values on dates.
+- Adding non business days into the timeframe of existing vacation will not refund vacation days. Make sure to add non business days before approving any vacation, or you will need to recalculate vacation days.
